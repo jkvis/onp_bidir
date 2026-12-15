@@ -53,7 +53,7 @@ snake_f(size_t const m, char const a[static restrict m],
     size_t i = j - k;
     while (i < m && j < n && a[i] == b[j])
     {
-        //assert(dbg_matrix[i][j] == ' ');
+        assert(dbg_matrix[i][j] == ' ');
         dbg_matrix[i][j] = 'F';
         i += 1;
         j += 1;
@@ -75,7 +75,7 @@ snake_b(size_t const m, char const a[static restrict m],
     int i = j - k;
     while (i >= 0 && j >= 0 && a[i] == b[j])
     {
-        //assert(dbg_matrix[i][j] == ' ');
+        assert(dbg_matrix[i][j] == ' ');
         dbg_matrix[i][j] = 'B';
         i -= 1;
         j -= 1;
@@ -142,8 +142,6 @@ bi_compare(size_t const m, char const a[static restrict m],
                     fprintf(stderr, "k=%d: %zu\n", k, t_b);
                     size_t const t = MAX(fp_f[k - 1 + m] + 1, fp_f[k + 1 + m]);
 
-                    fp_f[k + m] = snake_f(m, a, n, b, k, t);
-
                     if (t > t_b)
                     {
                         int const vr = k < 0 ? p - 1 + k : p - 1;
@@ -154,6 +152,8 @@ bi_compare(size_t const m, char const a[static restrict m],
                         r2e = fp_f[k + m];
                         break;
                     } // if
+
+                    fp_f[k + m] = snake_f(m, a, n, b, k, t);
                 }
 
                 // upper diagonals (kd?)
@@ -168,8 +168,6 @@ bi_compare(size_t const m, char const a[static restrict m],
                     fprintf(stderr, "kd=%d: %zu\n", kd, t_b);
                     size_t const t = MAX(fp_f[kd - 1 + m] + 1, fp_f[kd + 1 + m]);
 
-                    fp_f[kd + m] = snake_f(m, a, n, b, kd, t);
-
                     if (t > t_b)
                     {
                         int const vr = kd < 0 ? p - 1 + kd : p - 1;
@@ -180,6 +178,8 @@ bi_compare(size_t const m, char const a[static restrict m],
                         r2e = fp_f[kd + m];
                         break;
                     } // if
+
+                    fp_f[kd + m] = snake_f(m, a, n, b, kd, t);
                 }
             } // for
         }
@@ -205,8 +205,6 @@ bi_compare(size_t const m, char const a[static restrict m],
                     fprintf(stderr, "k=%d: %zu\n", k, t_f);
                     size_t const t = MIN(fp_b[k - 1 + m], fp_b[k + 1 + m] - 1);
 
-                    fp_b[k + m] = snake_b(m, a, n, b, k, t);
-
                     if (t < t_f)
                     {
                         int const vf = k > delta ? p + delta - k : p;
@@ -217,6 +215,8 @@ bi_compare(size_t const m, char const a[static restrict m],
                         r2e = t;
                         break;
                     } // if
+
+                    fp_b[k + m] = snake_b(m, a, n, b, k, t);
                 }
 
                 // upper diagonals
@@ -231,8 +231,6 @@ bi_compare(size_t const m, char const a[static restrict m],
                     fprintf(stderr, "ku=%d: %zu\n", ku, t_f);
                     size_t const t = MIN(fp_b[ku - 1 + m], fp_b[ku + 1 + m] - 1);
 
-                    fp_b[ku + m] = snake_b(m, a, n, b, ku, t);
-
                     if (t < t_f)
                     {
                         int const vr = ku < 0 ? p + ku : p;
@@ -243,6 +241,8 @@ bi_compare(size_t const m, char const a[static restrict m],
                         r2e = t;
                         break;
                     } // if
+
+                    fp_b[ku + m] = snake_b(m, a, n, b, ku, t);
                 }
             } // for
         }
