@@ -45,6 +45,50 @@ dbg_matrix_print(size_t const m, char const a[static restrict m],
 } // dbg_matrix_print
 
 
+static inline size_t
+snake_f(size_t const m, char const a[static restrict m],
+    size_t const n, char const b[static restrict n],
+    int const k, size_t j)
+{
+    size_t i = j - k;
+    while (i < m && j < n && a[i] == b[j])
+    {
+        //assert(dbg_matrix[i][j] == ' ');
+        dbg_matrix[i][j] = 'F';
+        i += 1;
+        j += 1;
+    } // while
+    if (i < m && j < n)
+    {
+        //assert(dbg_matrix[i][j] == ' ');
+        dbg_matrix[i][j] = 'f';
+    } // if
+    return j;
+} // snake_f
+
+
+static inline size_t
+snake_b(size_t const m, char const a[static restrict m],
+    size_t const n, char const b[static restrict n],
+    int const k, size_t j)
+{
+    size_t i = j - k;
+    while (i < m && j < n && a[m - i - 1] == b[n - j - 1])
+    {
+        //assert(dbg_matrix[m - i - 1][n - j - 1] == ' ');
+        dbg_matrix[m - i - 1][n - j - 1] = 'B';
+        i += 1;
+        j += 1;
+    } // while
+    if (i < m && j < n)
+    {
+        //assert(dbg_matrix[m - i - 1][n - j - 1] == ' ');
+        dbg_matrix[m - i - 1][n - j - 1] = 'b';
+    } // if
+    return j;
+} // snake_b
+
+
 static size_t
 bi_compare(size_t const m, char const a[static restrict m],
     size_t const n, char const b[static restrict n])
@@ -54,20 +98,6 @@ bi_compare(size_t const m, char const a[static restrict m],
     memset(dbg_matrix, ' ', 100 * 100);
 
     size_t const size = m + n + 1;
-
-/*
-    // cache locality?
-    struct
-    {
-        int forward;
-        int backward;
-    }* const restrict fp = malloc(size * sizeof(fp));
-    if (fp == NULL)
-    {
-        return -1;  // OOM
-    } // if
-*/
-
     int* const restrict fp_f = malloc(size * sizeof(*fp_f));
     int* const restrict fp_b = malloc(size * sizeof(*fp_b));
     if (fp_f == NULL || fp_b == NULL)
@@ -77,24 +107,11 @@ bi_compare(size_t const m, char const a[static restrict m],
         return -1;  // OOM
     } // if
 
-    // DEBUG
-    for (size_t i = 0; i < size; ++i)
-    {
-        fp_f[i] = -2;
-        fp_b[i] = -2;
-    } // for
-
-
     int const delta = n - m;
-    size_t const offset = m;
     for (int k = 0; k <= delta; ++k)
     {
-        fp_f[k + offset] = -1;
-        fp_b[k + offset] = n;
-/*
-        fp[k + offset].forward = -1;
-        fp[k + offset].backward = n + 1;
-*/
+        fp_f[k + m] = -1;
+        fp_b[k + m] = n;
     } // for
 
     // midpoint run of equal elements ("snake")
@@ -115,53 +132,27 @@ bi_compare(size_t const m, char const a[static restrict m],
             } // if
             fprintf(stderr, "forwards: %d -> %d (%d)\n", -(int) p, bound, delta);
 
-/*
-            fp[-p - 1 + offset].forward = -1;
-            fp[-p - 1 + offset].backward = n + 1;
-            fp[delta + p + 1 + offset].forward = -1;
-            fp[delta + p + 1 + offset].backward = n + 1;
-*/
-
-            fp_f[-p - 1 + offset] = -1;
-            fp_f[delta + p + 1 + offset] = -1;
+            fp_f[-p - 1 + m] = -1;
+            fp_f[delta + p + 1 + m] = -1;
             for (int k = -p; k <= bound; ++k)
             {
                 // lower diagonals
                 {
-                    size_t const t_b = fp_b[k + offset];
+                    size_t const t_b = fp_b[k + m];
                     fprintf(stderr, "k=%d: %zu\n", k, t_b);
-                    size_t const t = MAX(fp_f[k - 1 + offset] + 1, fp_f[k + 1 + offset]);
-                    size_t j = t;
-                    size_t i = j - k;
+                    size_t const t = MAX(fp_f[k - 1 + m] + 1, fp_f[k + 1 + m]);
 
-                    while (i < m && j < n && a[i] == b[j])
-                    //while (i < m && j < n - t_b - 1 && a[i] == b[j])
-                    {
-                        //assert(dbg_matrix[i][j] == ' ');
-                        dbg_matrix[i][j] = 'A';
-                        i += 1;
-                        j += 1;
-                    } // while
-                    if (i < m && j < n)
-                    //if (i < m && j < n - t_b - 1)
-                    {
-                        //assert(dbg_matrix[i][j] == ' ');
-                        dbg_matrix[i][j] = 'a';
-                    } // if
-                    fp_f[k + offset] = j;
+                    fp_f[k + m] = snake_f(m, a, n, b, k, t);
 
-                    //if (t >= t_b && !((k == 0 && t == 0) || (k == delta && t == n)))
-                    // if (t >= t_b)
                     if (t > t_b)
                     {
-                        assert(k <= delta);
-                        int const vf = k > delta ? p + delta - k : p;
+                        size_t const vf = p;
                         int const vr = k < 0 ? p - 1 + k : p - 1;
                         distance = 2 * (vf + vr) + delta;
                         fprintf(stderr, "FOUND: %zu\n", distance);
                         rk = k;
                         r2b = t;
-                        r2e = j;
+                        r2e = fp_f[k + m];
                         break;
                     } // if
                 }
@@ -174,40 +165,21 @@ bi_compare(size_t const m, char const a[static restrict m],
                         continue;
                     } // if
 
-                    size_t const t_b = fp_b[kd + offset];
+                    size_t const t_b = fp_b[kd + m];
                     fprintf(stderr, "kd=%d: %zu\n", kd, t_b);
+                    size_t const t = MAX(fp_f[kd - 1 + m] + 1, fp_f[kd + 1 + m]);
 
-                    size_t const t = MAX(fp_f[kd - 1 + offset] + 1, fp_f[kd + 1 + offset]);
-                    size_t j = t;
-                    size_t i = j - kd;
+                    fp_f[kd + m] = snake_f(m, a, n, b, kd, t);
 
-                    while (i < m && j < n && a[i] == b[j])
-                    //while (i < m && j < n - t_b - 1 && a[i] == b[j])
-                    {
-                        //assert(dbg_matrix[i][j] == ' ');
-                        dbg_matrix[i][j] = 'B';
-                        i += 1;
-                        j += 1;
-                    } // while
-                    if (i < m && j < n)
-                    //if (i < m && j < n - t_b - 1)
-                    {
-                        //assert(dbg_matrix[i][j] == ' ');
-                        dbg_matrix[i][j] = 'b';
-                    } // if
-                    fp_f[kd + offset] = j;
-
-                    // if (t >= t_b)
                     if (t > t_b)
                     {
-                        assert(kd >= delta);
-                        int const vf = kd > delta ? p + delta - kd : p;
+                        int const vf = p + delta - kd;
                         int const vr = kd < 0 ? p - 1 + kd : p - 1;
                         distance = 2 * (vf + vr) + delta;
                         fprintf(stderr, "FOUND: %zu\n", distance);
                         rk = kd;
                         r2b = t;
-                        r2e = j;
+                        r2e = fp_f[kd + m];
                         break;
                     } // if
                 }
@@ -225,45 +197,36 @@ bi_compare(size_t const m, char const a[static restrict m],
             } // if
             fprintf(stderr, "backwards: %d -> %d (%d)\n", (int) p + delta, bound, 0);
 
-            fp_b[-p - 1 + offset] = n;
-            fp_b[delta + p + 1 + offset] = n;
+            fp_b[-p - 1 + m] = n;
+            fp_b[delta + p + 1 + m] = n;
             for (int k = p + delta; k >= bound; --k)
             {
                 // lower diagonals
                 {
-                    size_t const t_f = fp_f[k + offset];
+                    size_t const t_f = fp_f[k + m];
                     fprintf(stderr, "k=%d: %zu\n", k, t_f);
-                    size_t const t = MIN(fp_b[k - 1 + offset], fp_b[k + 1 + offset] - 1);
+                    size_t const t = MIN(fp_b[k - 1 + m], fp_b[k + 1 + m] - 1);
                     int j = t;
                     int i = j - k;
 
-                    //while (i > 0 && j > 0 && a[i - 1] == b[j - 1])
                     while (i >= 0 && j >= 0 && a[i] == b[j])
-                    //while (i > 0 && j > t_f && a[i - 1] == b[j - 1])
                     {
-                        //assert(dbg_matrix[i - 1][j - 1] == ' ');
-                        //dbg_matrix[i - 1][j - 1] = 'C';
+                        //assert(dbg_matrix[i][j] == ' ');
                         dbg_matrix[i][j] = 'C';
                         i -= 1;
                         j -= 1;
                     } // while
-                    //if (i > 0 && j > 0)
                     if (i >= 0 && j >= 0)
-                    //if (i > 0 && j > t_f)
                     {
-                        //assert(dbg_matrix[i - 1][j - 1] == ' ');
-                        //dbg_matrix[i - 1][j - 1] = 'c';
+                        //assert(dbg_matrix[i][j] == ' ');
                         dbg_matrix[i][j] = 'c';
                     } // if
-                    fp_b[k + offset] = j;
+                    fp_b[k + m] = j;
 
-                    // if (t <= t_f && !((k == 0 && t == 0) || (k == delta && t == n)))
-                    // if (t <= t_f)
                     if (t < t_f)
                     {
                         int const vf = k > delta ? p + delta - k : p;
-                        assert(k >= 0);
-                        int const vr = k < 0 ? p + k : p;
+                        size_t const vr = p;
                         distance = 2 * (vf + vr) + delta;
                         fprintf(stderr, "FOUND: %zu\n", distance);
                         rk = k;
@@ -281,38 +244,30 @@ bi_compare(size_t const m, char const a[static restrict m],
                         continue;
                     } // if
 
-                    size_t const t_f = fp_f[ku + offset];
+                    size_t const t_f = fp_f[ku + m];
                     fprintf(stderr, "ku=%d: %zu\n", ku, t_f);
 
-                    size_t const t = MIN(fp_b[ku - 1 + offset], fp_b[ku + 1 + offset] - 1);
+                    size_t const t = MIN(fp_b[ku - 1 + m], fp_b[ku + 1 + m] - 1);
                     int j = t;
                     int i = j - ku;
 
-                    //while (i > 0 && j > 0 && a[i - 1] == b[j - 1])
                     while (i >= 0 && j >= 0 && a[i] == b[j])
-                    //while (i > 0 && j > t_f + 1 && a[i - 1] == b[j - 1])
                     {
-                        //assert(dbg_matrix[i - 1][j - 1] == ' ');
-                        //dbg_matrix[i - 1][j - 1] = 'D';
+                        //assert(dbg_matrix[i][j] == ' ');
                         dbg_matrix[i][j] = 'D';
                         i -= 1;
                         j -= 1;
                     } // while
-                    //if (i > 0 && j > 0)
                     if (i >= 0 && j >= 0)
-                    //if (i > 0 && j > t_f + 1)
                     {
-                        //assert(dbg_matrix[i - 1][j - 1] == ' ');
-                        //dbg_matrix[i - 1][j - 1] = 'd';
+                        //assert(dbg_matrix[i][j] == ' ');
                         dbg_matrix[i][j] = 'd';
                     } // if
-                    fp_b[ku + offset] = j;
+                    fp_b[ku + m] = j;
 
-                    // if (t <= t_f)
                     if (t < t_f)
                     {
-                        assert(ku <= delta);
-                        int const vf = ku > delta ? p + delta - ku : p;
+                        size_t const vf = p;
                         int const vr = ku < 0 ? p + ku : p;
                         distance = 2 * (vf + vr) + delta;
                         fprintf(stderr, "FOUND: %zu\n", distance);
@@ -328,36 +283,8 @@ bi_compare(size_t const m, char const a[static restrict m],
         dbg_matrix_print(m, a, n, b);
     } // for
 
-    fprintf(stderr, "\nfinal\n");
-    dbg_matrix_print(m, a, n, b);
-
-    for (size_t i = 0; i < size; ++i)
-    {
-        if (i != m + 1)
-        {
-            fprintf(stderr, " %2zu ", i);
-        } // if
-        else
-        {
-            fprintf(stderr, "[%2zu]", i);
-        } // else
-    } // for
-    fprintf(stderr, "\n");
-    for (size_t i = 0; i < size; ++i)
-    {
-        fprintf(stderr, " %2d ", fp_f[i]);
-    } // for
-    fprintf(stderr, "\n");
-    for (size_t i = 0; i < size; ++i)
-    {
-        fprintf(stderr, " %2d ", fp_b[i]);
-    } // for
-    fprintf(stderr, "\n");
-
     free(fp_b);
     free(fp_f);
-
-//    free(fp);
 
     int const r1b = r2b - rk;
     int const r1e = r2e - rk;
